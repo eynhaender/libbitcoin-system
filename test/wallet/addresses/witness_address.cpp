@@ -101,9 +101,9 @@ BC_AUTO_TEST_CASE(witness_address__parameter_construct__minimal_program_abc_2__v
     BC_REQUIRE(witness_address(data_chunk(2, 0x00), 2, "abc"));
 }
 
-BC_AUTO_TEST_CASE(witness_address__parameter_construct__minimal_program_abc_1__invalid)
+BC_AUTO_TEST_CASE(witness_address__parameter_construct__minimal_program_abc_1__valid)
 {
-    BC_REQUIRE(!witness_address(data_chunk(2, 0x00), 1, "abc"));
+    BC_REQUIRE(witness_address(data_chunk(2, 0x00), 1, "abc"));
 }
 
 BC_AUTO_TEST_CASE(witness_address__parameter_construct__minimal_program_abc_0__invalid)
@@ -323,6 +323,19 @@ BC_AUTO_TEST_CASE(witness_address__parse_address__version16_minimal_program_stri
     BC_REQUIRE_EQUAL(out3, program);
 }
 
+BC_AUTO_TEST_CASE(witness_address__parse_address__version1_anchor_strict__program_invalid)
+{
+    BC_REQUIRE(witness_address::parse_address(out1, out2, out3, "bc1pfeessrawgf", true) == result::program_invalid);
+}
+
+BC_AUTO_TEST_CASE(witness_address__parse_address__version1_anchor__valid)
+{
+    BC_REQUIRE(witness_address::parse_address(out1, out2, out3, "bc1pfeessrawgf") == result::valid);
+    BC_REQUIRE_EQUAL(out1, "bc");
+    BC_REQUIRE_EQUAL(out2, 1u);
+    BC_REQUIRE_EQUAL(out3, base16_chunk("4e73"));
+}
+
 BC_AUTO_TEST_CASE(witness_address__parse_address__version0_empty_program__payload_too_short)
 {
     const std::string prefix{ "bc" };
@@ -397,6 +410,18 @@ BC_AUTO_TEST_CASE(witness_address__parse_program__version_unknown_valid_strict__
 {
     BC_REQUIRE(witness_address::parse_program(2, null_hash, true) == type::invalid);
     BC_REQUIRE(witness_address::parse_program(16, null_hash, true) == type::invalid);
+}
+
+BC_AUTO_TEST_CASE(witness_address__parse_program__version1_not_taproot__unknown)
+{
+    BC_REQUIRE(witness_address::parse_program(1, base16_chunk("4e73")) == type::unknown);
+    BC_REQUIRE(witness_address::parse_program(1, null_short_hash) == type::unknown);
+}
+
+BC_AUTO_TEST_CASE(witness_address__parse_program__version1_not_taproot_strict__invalid)
+{
+    BC_REQUIRE(witness_address::parse_program(1, base16_chunk("4e73"), true) == type::invalid);
+    BC_REQUIRE(witness_address::parse_program(1, null_short_hash, true) == type::invalid);
 }
 
 BC_AUTO_TEST_CASE(witness_address__parse_program__version_invalid__invalid)
@@ -651,6 +676,13 @@ BC_AUTO_TEST_CASE(witness_address__identifier__version16_address__unknown)
     BC_REQUIRE(instance.identifier() == type::unknown);
 }
 
+BC_AUTO_TEST_CASE(witness_address__identifier__version1_anchor_address__unknown)
+{
+    const witness_address instance{ "bc1pfeessrawgf" };
+    BC_REQUIRE_EQUAL(instance.version(), 1u);
+    BC_REQUIRE(instance.identifier() == type::unknown);
+}
+
 BC_AUTO_TEST_CASE(witness_address__identifier__version0_minimal__invalid)
 {
     const witness_address instance{ "bc1qqqqq399cqn" };
@@ -683,6 +715,13 @@ BC_AUTO_TEST_CASE(witness_address__script__version16_address__valid)
 {
     const witness_address instance{ "bc1sqqqqkfw08p" };
     BC_REQUIRE(chain::script::is_pay_witness_pattern(instance.script().ops()));
+}
+
+BC_AUTO_TEST_CASE(witness_address__script__version1_anchor__pay_anchor)
+{
+    const witness_address instance{ base16_chunk("4e73"), 1, "bc" };
+    BC_REQUIRE_EQUAL(instance.encoded(), "bc1pfeessrawgf");
+    BC_REQUIRE(chain::script::is_pay_anchor_pattern(instance.script().ops()));
 }
 
 BC_AUTO_TEST_CASE(witness_address__script__key_hash__pay_witness_key_hash)
@@ -1003,6 +1042,16 @@ BC_AUTO_TEST_CASE(witness_address__bip173__valid_address5__expected)
     BC_REQUIRE(address.identifier() == type::unknown);
     BC_REQUIRE_EQUAL(address.program(), to_chunk(program));
     BC_REQUIRE_EQUAL(address.script().to_string(chain::all_rules), "2 [751e76e8199196d454941c45d1b3a323]");
+}
+
+// BIP350: version 1 with a program that is not 32 bytes is valid (bech32m).
+BC_AUTO_TEST_CASE(witness_address__bip350__valid_address_version1__expected)
+{
+    const witness_address address("bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kt5nd6y");
+    BC_REQUIRE_EQUAL(address.version(), 1u);
+    BC_REQUIRE(address.identifier() == type::unknown);
+    BC_REQUIRE_EQUAL(address.program(), base16_chunk("751e76e8199196d454941c45d1b3a323f1433bd6751e76e8199196d454941c45d1b3a323f1433bd6"));
+    BC_REQUIRE(chain::script::is_pay_witness_pattern(address.script().ops()));
 }
 
 BC_AUTO_TEST_CASE(witness_address__bip173__valid_address6__expected)

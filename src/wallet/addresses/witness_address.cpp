@@ -203,8 +203,11 @@ witness_address::program_type witness_address::parse_program(uint8_t version,
             {
                 case version1_taproot_program_size:
                     return program_type::version1_taproot;
+
+                // Not taproot, such as pay-to-anchor [bip341].
                 default:
-                    return program_type::invalid;
+                    return strict ? program_type::invalid :
+                        program_type::unknown;
             }
         }
         default:
